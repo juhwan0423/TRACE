@@ -18,7 +18,7 @@
   <text x="664" y="53" text-anchor="middle" font-size="15" font-weight="600" fill="#ffffff">Operator</text>
   <line x1="634" y1="70" x2="634" y2="148" stroke="#57606a" stroke-width="1.6" marker-end="url(#a)"/>
   <line x1="694" y1="148" x2="694" y2="72" stroke="#57606a" stroke-width="1.6" marker-end="url(#a)"/>
-  <text x="622" y="92" text-anchor="end" font-size="13" fill="#57606a">“Find the power strip”</text>
+  <text x="622" y="92" text-anchor="end" font-size="13" fill="#57606a">“Find the electrical panel”</text>
   <text x="706" y="92" font-size="13" fill="#57606a">proposed action · execution result</text>
 
   <!-- robot and onboard bridge -->
