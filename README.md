@@ -1,41 +1,60 @@
-# TRACE
+# TRACE · Robot Use Agent
 
 [![CPU contracts](https://github.com/juhwan0423/TRACE/actions/workflows/tests.yml/badge.svg)](https://github.com/juhwan0423/TRACE/actions/workflows/tests.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
-![Isaac Sim 6.2](https://img.shields.io/badge/Isaac%20Sim-6.2-76b900)
-![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
+![License MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**Quadruped inspection with Qwen3-VL 8B · Unitree Go2 and simulated Spot**
+> **“Find the power strip.”** · 멀티탭을 찾아라
 
-When a worker disappears behind equipment, can a robot find a view that supports a posture report? TRACE (Task-Relevant Active Context and Evidence) keeps the question open until the robot can cite a camera frame or hand the case back to an operator.
+TRACE lets an operator give a **Unitree Go2** a goal in natural language. **Qwen3-VL 8B** chooses one action from the robot’s current view. After the robot moves, the agent looks again and uses the motion result to decide what to do next.
 
-[Go2 hardware setup](docs/go2-live-monitor.md) · [Watch the Spot replay](docs/assets/trace_demo_monitor_en.mp4) · [Held-out evaluation](reports/HELDOUT_CONFIRMATION_RESULTS_20261115.md)
+[Try the offline demo](#try-the-offline-demo) · [Read the agent loop](src/tracebot/providers/go2_agent.py) · [Connect the bridge](docs/go2-motion-bridge.md) · [Simulation results](#simulation-results)
 
-## On the robot · Unitree Go2 EDU
+![Go2 sends RGB and posture to Qwen. The host checks one action, the Jetson executes it, and the agent observes again.](docs/assets/go2-loop.svg)
 
-A Jetson streams RealSense RGB and robot state to a DGX Spark. Qwen3-VL describes the scene locally, including obstructions and poor lighting. The monitor pairs each description with the input frame's receipt time.
+## What happens when the target is out of view?
 
-![Go2 monitor layout with RealSense, CCTV and a Qwen description](docs/assets/go2-real-workspace.png)
+The operator names an object without giving coordinates. The prompt asks Qwen to turn and look if the target is missing, center it when visible, and approach in short steps. The model can also end the task and report why it cannot continue.
 
-*Layout preview assembled from separate observations. The camera views and model response are unsynchronized.*
+| Component | Responsibility |
+|---|---|
+| [Agent](src/tracebot/providers/go2_agent.py) · DGX Spark | Send the goal, latest RGB frame, posture and action history to local Ollama. Parse one JSON decision and check it against the current posture. |
+| [Operator console](scripts/go2_agent_ui.py) | Show the input frame, model reply, proposed HTTP request and bridge result. The operator approves each agent motion by default. |
+| [Motion client](src/tracebot/providers/go2_motion.py) · Jetson bridge | Request a finite motion, wait for the result and feed the measured movement back into the next step when available. |
 
-**Timing matters.** Across [19 logged responses](docs/go2-live-monitor.md#response-timing), median request time was **8.68 s**. A moving robot can leave the scene before the answer arrives. The monitor rejects inputs older than three seconds before inference and keeps scene descriptions separate from motion commands.
+**Hardware scope.** The power-strip task was tried on a real Go2 over roughly 1–2 m. This was a short indoor trial. Search success across rooms and longer routes remains unmeasured. The agent uses RGB alone, estimates distance visually and relies on the model to report completion. It has no independent collision avoidance or target verifier.
 
-## In simulation · Spot in Isaac Sim
+## Try the offline demo
 
-Qwen selects viewpoints in a digital twin of the lab. A Python host validates each request, limits travel and checks the frame behind each answer. The replay condenses a four-minute inspection into 34.5 seconds using saved events.
+With Python 3.11+ and a browser, run the following from a fresh checkout. No robot, model download or API key is required.
+
+```bash
+git clone https://github.com/juhwan0423/TRACE.git
+cd TRACE
+python3 scripts/go2_agent_ui.py --demo --fake-vlm
+```
+
+Select the first instruction in the Korean UI and press **Enter** to send. Approve each pending action with **실행** (Run). The scripted example stands, turns left, advances twice and sits near an electrical panel. Expand any step to inspect the request and response.
+
+The demo uses a fixed simulation image and a [mock Jetson bridge](src/tracebot/providers/go2_motion_fake.py). Every instruction runs the same sequence. This exercises the control interface and approval flow. [Live Qwen, camera-only and hardware modes](docs/go2-motion-bridge.md) require additional setup.
+
+### Execution limits
+
+The agent checks frame age before inference (2 s maximum), caps each advance at 0.5 m and each turn at 45°, and defaults to 12 steps. Three consecutive unusable inputs or decisions end the run. An operator can cancel with **Esc**. A frame may become outdated during inference or approval.
+
+The [read-only monitor](docs/go2-live-monitor.md) is a separate tool for inspecting RealSense video, telemetry and scene descriptions. Its timing samples measure caption requests only.
+
+## Simulation · Spot in Isaac Sim
+
+A separate inspection experiment asks whether a robot can support a report about an occluded worker with a camera frame. Spot visits named viewpoints in a reconstructed lab. The replay condenses a four-minute run into 34.5 seconds using saved events. [Download the Spot replay](docs/assets/trace_demo_monitor_en.mp4).
 
 https://github.com/user-attachments/assets/79563b4e-c37d-407b-aeb1-a65cc7d94959
-
-**What changed when we checked for a person in the cited frame?** On 40 paired held-out conditions, a YOLO11n check reduced unsupported posture claims from **8 to 1**. It also rejected useful views. Correct, frame-backed answers fell from **24 to 17**, and mean runtime rose from 232 to 344 seconds. [See the paired results](#does-the-cited-frame-support-the-answer).
-
-## System
 
 ![TRACE system overview](docs/assets/system-overview.svg)
 
 The harness sits between the model and the robot. The model only sees camera frames and the questions still open, and it replies with one tool call. The harness checks that call against the allowed tools, named viewpoints and budgets before anything moves. Scene reconstruction comes from [HAI-Real2Sim](https://github.com/sayhee-kim/HAI-Real2Sim).
 
-## How a simulated inspection runs
+### How a simulated inspection runs
 
 An operator asks the robot to check a worker. The model can observe a camera, inspect a named viewpoint, wait, stop, or hand off a request it cannot resolve. Each observation carries its source, capture time and frame reference. The host rejects stale or unrelated evidence and enforces movement, tool-call and time budgets.
 
@@ -57,7 +76,7 @@ flowchart LR
 
 *Body-camera frame from a development run. Spot follows configured corridors with Isaac Sim's locomotion policy.*
 
-## Results
+## Simulation results
 
 All results below are from simulation in the reconstructed lab.
 
@@ -65,7 +84,6 @@ All results below are from simulation in the reconstructed lab.
 |---|---|
 | Spot patrol in the reconstructed lab | 23/23 waypoints, with movement cancellation and entrance arrival exercised |
 | Model-directed inspection, live Isaac + Qwen | Runs end in an inspection answer or an explicit unresolved handoff |
-| Software contracts | 330 CPU tests, no GPU or model needed, CI on Python 3.11 and 3.12 |
 | Person-detector gate OFF vs ON, 40 held-out conditions per arm | Tables below |
 
 ### Does the cited frame support the answer?
@@ -99,11 +117,10 @@ The 40 conditions are 20 worker placements that appear in no earlier run, each w
 
 Raw frames and per-run records stay local under `artifacts/comparisons/`. The runner is [run_real2sim_comparison.py](scripts/run_real2sim_comparison.py). It refuses to overwrite earlier runs or to continue a cohort after the source or model changes.
 
-## Try the core without a simulator
+## Run the CPU tests and simulation fixtures
 
 ```bash
-git clone https://github.com/juhwan0423/TRACE.git
-cd TRACE
+python3 -m pip install numpy pillow
 PYTHONPATH=src python3 -B -m unittest discover -s tests -v
 python3 scripts/run_harness.py --mode fixture --planner fixture --fail-first
 python3 scripts/demo_context_resolution.py
@@ -136,7 +153,7 @@ PYTHONPATH=src .venv/bin/python scripts/demo_real2sim_occlusion.py
 
 The scenario changes the scene through reversible runtime overrides. See the [scenario instructions and validation limits](reports/OCCLUDED_WORKER_SCENARIO.md).
 
-## Code
+## Simulation code
 
 The Python package is `tracebot`.
 

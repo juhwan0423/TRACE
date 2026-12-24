@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Go2 Agent</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg:#0a0f16; --panel:#111923; --panel2:#16202c; --line:#213041; --text:#e7eef6; --muted:#8597ab;
+  --accent:#3fd8c5; --accent-dim:#143f3c; --user:#2f6bff; --ok:#56d68b; --warn:#f6b94c; --danger:#ff5b5b;
+  --mono: ui-monospace, "JetBrains Mono", "D2Coding", Menlo, Consolas, monospace;
+}
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; }
+body { background:radial-gradient(1200px 600px at 15% -10%, #14283a 0%, var(--bg) 60%); color:var(--text);
+  font:14px/1.5 Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; display:flex; flex-direction:column; }
+button, input, textarea { font:inherit; color:inherit; }
+header { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--line); }
+.brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; letter-spacing:.2px; }
+.brand i { width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+.pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px;
+  border:1px solid var(--line); background:var(--panel); color:var(--muted); white-space:nowrap; }
+.pill b { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+.pill.ok b { background:var(--ok); } .pill.bad b { background:var(--danger); } .pill.busy b { background:var(--warn); animation:pulse 1s infinite; }
+.pill.mode-real { color:#ffd0d0; border-color:#6b2a2a; background:#2a1416; }
+.pill.mode-dry-run { color:#ffe2ae; border-color:#6b5320; background:#2a2212; }
+.pill.mode-demo { color:#bcd3ff; border-color:#2a416b; background:#131d30; }
+.spacer { flex:1; }
+#stop { background:var(--danger); color:#fff; border:0; border-radius:12px; padding:11px 26px; font-weight:800; font-size:16px;
+  cursor:pointer; box-shadow:0 6px 22px rgba(255,91,91,.35); }
+#stop:hover { filter:brightness(1.1); } #stop:active { transform:translateY(1px); }
+#stop small { font-weight:500; opacity:.8; margin-left:6px; }
+main { flex:1; min-height:0; display:grid; grid-template-columns:minmax(420px, 1.05fr) minmax(440px, 1fr); gap:16px; padding:16px 20px 20px; }
+.col { display:flex; flex-direction:column; gap:14px; min-height:0; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; }
+.card h2 { margin:0; font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.8px; text-transform:uppercase; }
+
+/* camera */
+.camera { position:relative; overflow:hidden; background:#05080c; aspect-ratio:4/3; max-height:52vh; display:flex; align-items:center; justify-content:center; }
+.camera img { height:100%; width:auto; max-width:100%; object-fit:contain; display:block; margin:0 auto; }
+.camera .tag { position:absolute; top:12px; left:12px; display:flex; gap:8px; }
+.camera .live { background:rgba(10,15,22,.72); backdrop-filter:blur(6px); border-radius:999px; padding:4px 10px; font-size:12px; display:flex; gap:6px; align-items:center; }
+.camera .live b { width:8px; height:8px; border-radius:50%; background:var(--danger); animation:pulse 1.2s infinite; }
+.camera .live.off b { background:var(--muted); animation:none; }
+.telemetry { display:grid; grid-template-columns:repeat(6, 1fr); gap:1px; background:var(--line); border-top:1px solid var(--line); }
+.telemetry div { background:var(--panel); padding:8px 12px; }
+.telemetry span { display:block; font-size:11px; color:var(--muted); }
+.telemetry strong { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+
+/* remote */
+.remote { padding:14px 16px 16px; }
+.remote-head { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.remote-head label { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+.remote-head input { width:64px; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:4px 8px; }
+.remote-body { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; }
+.pad { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.posture { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-content:start; }
+.key { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px 6px; cursor:pointer; text-align:center;
+  transition:all .12s; user-select:none; }
+.key:hover { border-color:#35506b; background:#1b2836; }
+.key:active { transform:scale(.97); }
+.key em { display:block; font-style:normal; font-size:18px; line-height:1.1; }
+.key span { font-size:12px; color:var(--muted); }
+.key.firing { border-color:var(--accent); background:var(--accent-dim); box-shadow:0 0 0 3px rgba(63,216,197,.18), 0 0 24px rgba(63,216,197,.35); }
+.key.firing span { color:var(--accent); }
+.key.by-agent::after { content:"Qwen"; position:absolute; top:-8px; right:-6px; background:var(--accent); color:#04221f; font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; }
+.key { position:relative; }
+.hint { margin-top:10px; font-size:12px; color:var(--muted); }
+
+/* timeline */
+.chat { flex:1; min-height:0; display:flex; flex-direction:column; }
+.chat-head { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
+#timeline { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; scroll-behavior:smooth; }
+.empty { margin:auto; text-align:center; color:var(--muted); max-width:340px; }
+.empty h3 { color:var(--text); margin:0 0 6px; font-size:16px; }
+.bubble { align-self:flex-end; max-width:80%; background:var(--user); color:#fff; padding:10px 14px; border-radius:16px 16px 4px 16px; font-size:15px; white-space:pre-wrap; }
+.meta { align-self:flex-end; font-size:11px; color:var(--muted); margin-top:-8px; }
+.step { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:12px; display:grid; grid-template-columns:148px 1fr; gap:12px; }
+.step.active { border-color:#2f6f6a; box-shadow:0 0 0 1px rgba(63,216,197,.15); }
+.thumb { width:148px; aspect-ratio:4/3; border-radius:10px; background:#05080c; object-fit:cover; border:1px solid var(--line); }
+.step-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+.step-top strong { font-size:12px; letter-spacing:.6px; color:var(--accent); }
+.step-top small { color:var(--muted); font-size:12px; }
+.stages { display:flex; gap:4px; margin-left:auto; }
+.stage { font-size:11px; padding:2px 8px; border-radius:999px; background:#0e151e; color:#56677a; border:1px solid var(--line); }
+.stage.on { color:var(--text); border-color:#35506b; } .stage.now { color:#04221f; background:var(--accent); border-color:var(--accent); font-weight:700; }
+.stage.fail { color:#fff; background:var(--danger); border-color:var(--danger); }
+.obs { color:#c8d4e1; margin:2px 0 8px; }
+.decision { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.act { display:inline-flex; align-items:center; gap:6px; background:#0f2f2d; color:var(--accent); border:1px solid #1f5a55; border-radius:8px; padding:3px 10px; font-weight:700; }
+.act.done { background:#12301f; color:var(--ok); border-color:#235a3a; } .act.fail { background:#331616; color:#ff9a9a; border-color:#6b2a2a; }
+.reason { color:var(--muted); }
+.cmd { margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cmd code { font-family:var(--mono); font-size:12.5px; background:#0a1017; border:1px solid var(--line); border-radius:8px; padding:5px 10px; color:#d5e3f1; }
+.cmd .arrow { color:var(--muted); font-size:12px; }
+.approve { display:flex; gap:8px; margin-top:8px; align-items:center; }
+.btn { border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:7px 16px; cursor:pointer; font-weight:600; }
+.btn.go { background:var(--accent); border-color:var(--accent); color:#04221f; } .btn.no:hover { border-color:var(--danger); color:#ffb0b0; }
+.result { margin-top:8px; font-size:13px; display:flex; gap:8px; align-items:center; }
+.badge { font-size:11px; font-weight:800; padding:2px 8px; border-radius:6px; }
+.badge.ok { background:#12301f; color:var(--ok); } .badge.bad { background:#331616; color:#ff9a9a; } .badge.note { background:#2a2212; color:var(--warn); }
+details { margin-top:8px; } details + details { margin-top:4px; }
+summary { cursor:pointer; color:var(--muted); font-size:12px; user-select:none; } summary:hover { color:var(--text); }
+pre { font-family:var(--mono); font-size:12px; background:#0a1017; border:1px solid var(--line); border-radius:8px; padding:10px; margin:6px 0 0;
+  white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; color:#c3d0de; }
+pre b { color:var(--accent); font-weight:600; }
+.thinking { display:flex; align-items:center; gap:8px; color:var(--warn); margin:4px 0; }
+.dots i { display:inline-block; width:5px; height:5px; margin-right:3px; border-radius:50%; background:var(--warn); animation:bounce 1s infinite; }
+.dots i:nth-child(2) { animation-delay:.15s; } .dots i:nth-child(3) { animation-delay:.3s; }
+.row { align-self:stretch; display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); padding:6px 10px; border:1px dashed var(--line); border-radius:10px; flex-wrap:wrap; }
+.row code { font-family:var(--mono); font-size:12px; color:#d5e3f1; }
+.end { align-self:flex-start; max-width:85%; padding:10px 14px; border-radius:16px 16px 16px 4px; background:var(--panel2); border:1px solid var(--line); }
+.end.done { border-color:#235a3a; } .end.bad { border-color:#6b2a2a; }
+.end strong { display:block; font-size:13px; }
+
+/* composer */
+.composer { border-top:1px solid var(--line); padding:12px 14px 14px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:3px 10px; cursor:pointer; background:transparent; }
+.chip:hover { color:var(--text); border-color:#35506b; }
+.inputrow { display:flex; gap:8px; align-items:flex-end; }
+textarea { flex:1; resize:none; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:44px; max-height:120px; outline:none; }
+textarea:focus { border-color:var(--accent); }
+#send { background:var(--accent); color:#04221f; border:0; border-radius:12px; padding:0 20px; height:44px; font-weight:800; cursor:pointer; }
+#send:disabled { opacity:.4; cursor:not-allowed; }
+.options { display:flex; gap:16px; align-items:center; margin-top:8px; font-size:12px; color:var(--muted); flex-wrap:wrap; }
+.options input[type=number] { width:52px; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:2px 6px; }
+.options .warn { color:var(--warn); }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#2a1416; border:1px solid #6b2a2a; color:#ffd0d0;
+  padding:10px 16px; border-radius:10px; opacity:0; transition:opacity .2s; pointer-events:none; }
+#toast.show { opacity:1; }
+@keyframes pulse { 50% { opacity:.35; } }
+@keyframes bounce { 0%, 80%, 100% { transform:translateY(0); opacity:.5; } 40% { transform:translateY(-4px); opacity:1; } }
+@media (max-width: 980px) { main { grid-template-columns:1fr; overflow:auto; } .chat { min-height:70vh; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Go2 Agent</div>
+  <span class="pill" id="mode">…</span>
+  <span class="pill" id="link"><b></b>Jetson</span>
+  <span class="pill" id="cam"><b></b>카메라</span>
+  <span class="pill" id="qwen"><b></b>Qwen 대기</span>
+  <div class="spacer"></div>
+  <button id="stop">정지<small>Esc</small></button>
+</header>
+<main>
+  <div class="col">
+    <div class="card" style="overflow:hidden">
+      <div class="camera">
+        <img id="stream" alt="">
+        <div class="tag"><div class="live" id="live"><b></b><span id="livetext">연결 중</span></div></div>
+      </div>
+      <div class="telemetry">
+        <div><span>자세</span><strong id="t-posture">–</strong></div>
+        <div><span>몸 높이</span><strong id="t-height">–</strong></div>
+        <div><span>방향</span><strong id="t-yaw">–</strong></div>
+        <div><span>위치 x, y</span><strong id="t-pos">–</strong></div>
+        <div><span>mode / error</span><strong id="t-mode">–</strong></div>
+        <div><span>상태 지연</span><strong id="t-age">–</strong></div>
+      </div>
+    </div>
+    <div class="card remote">
+      <div class="remote-head">
+        <h2>리모컨</h2><div class="spacer"></div>
+        <label>거리 <input id="dist" type="number" value="0.2" min="0.05" max="1" step="0.05"> m</label>
+        <label>각도 <input id="angle" type="number" value="20" min="5" max="90" step="5"> °</label>
+      </div>
+      <div class="remote-body">
+        <div class="pad">
+          <div class="key" data-pad="turn_left" data-cmd="turn_deg" data-sign="1"><em>↺</em><span>좌회전</span></div>
+          <div class="key" data-pad="forward" data-cmd="forward_m" data-sign="1"><em>▲</em><span>전진</span></div>
+          <div class="key" data-pad="turn_right" data-cmd="turn_deg" data-sign="-1"><em>↻</em><span>우회전</span></div>
+          <div class="key" data-pad="left" data-cmd="left_m" data-sign="1"><em>◀</em><span>좌로</span></div>
+          <div class="key" data-pad="back" data-cmd="forward_m" data-sign="-1"><em>▼</em><span>후진</span></div>
+          <div class="key" data-pad="right" data-cmd="left_m" data-sign="-1"><em>▶</em><span>우로</span></div>
+        </div>
+        <div class="posture">
+          <div class="key" data-pad="stand" data-cmd="stand"><em>⤒</em><span>일어서기</span></div>
+          <div class="key" data-pad="lie_down" data-cmd="stand_down"><em>⤓</em><span>엎드리기</span></div>
+          <div class="key" data-pad="sit" data-cmd="sit"><em>◢</em><span>앉기</span></div>
+          <div class="key" data-pad="rise" data-cmd="rise_sit"><em>◤</em><span>앉았다 일어서기</span></div>
+        </div>
+      </div>
+      <div class="hint">Qwen이 명령을 실행하면 해당 버튼에 불이 들어옵니다. 직접 눌러도 같은 요청이 나가고 오른쪽 기록에 남습니다.</div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card chat">
+      <div class="chat-head"><h2>지시 · 실행 기록</h2><div class="spacer"></div><span class="pill" id="runstate">대기</span></div>
+      <div id="timeline"><div class="empty" id="empty"><h3>무엇을 시킬까요?</h3>아래에 지시를 입력하면 Qwen이 카메라를 보며 한 스텝씩 실행합니다. 스텝마다 Qwen이 본 프레임, 보낸 프롬프트, 받은 응답, 로봇에 보낸 요청과 결과가 여기에 쌓입니다.</div></div>
+      <div class="composer">
+        <div class="chips">
+          <button class="chip">앞에 있는 배전함에 가서 앉아 봐</button>
+          <button class="chip">일어서서 왼쪽을 둘러봐</button>
+          <button class="chip">엎드려</button>
+        </div>
+        <div class="inputrow">
+          <textarea id="input" rows="1" placeholder="지시를 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+          <button id="send">보내기</button>
+        </div>
+        <div class="options">
+          <label><input type="checkbox" id="approve" checked> 스텝마다 승인 후 실행</label>
+          <label>최대 스텝 <input type="number" id="maxsteps" min="1" max="30" value="12"></label>
+          <span id="autowarn" class="warn" hidden>자동 실행: Qwen이 고른 동작이 확인 없이 바로 나갑니다.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const KEY = '__UI_KEY__';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
+const POSTURE = { standing: '서 있음', sitting: '앉아 있음', lying: '엎드림' };
+const ACTION = { forward: '▲ 전진', turn_left: '↺ 좌회전', turn_right: '↻ 우회전', stand: '⤒ 일어서기', sit: '◢ 앉기', lie_down: '⤓ 엎드리기', done: '✓ 완료' };
+const STATUS = { done: '완료', failed: '중단', cancelled: '중지됨', declined: '거절됨', max_steps: '스텝 한도', error: '오류' };
+let since = 0, steps = {}, runBox = null, thinkingTimer = null, agentState = {}, stickBottom = true;
+
+async function api(path, body) {
+  const response = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-UI-Key': KEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) toast(data.error || ('요청 실패 ' + response.status));
+  return data;
+}
+function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2600); }
+function pill(id, cls, text) { const p = $(id); p.className = 'pill ' + cls; if (text) p.lastChild.textContent = text; }
+function fire(pad, on, byAgent) { document.querySelectorAll('.key').forEach((key) => { if (key.dataset.pad === pad) { key.classList.toggle('firing', on); key.classList.toggle('by-agent', on && !!byAgent); } else if (on) key.classList.remove('firing', 'by-agent'); }); }
+function add(node) { $('empty')?.remove(); $('timeline').appendChild(node); if (stickBottom) $('timeline').scrollTop = $('timeline').scrollHeight; return node; }
+function clock(t) { return new Date(t * 1000).toLocaleTimeString('ko-KR', { hour12: false }); }
+function requestText(e) { return e.method + ' ' + e.path + (e.body ? ' ' + JSON.stringify(e.body) : ''); }
+function setStage(step, name, state) { const s = steps[step]; if (!s) return; ['frame', 'qwen', 'command', 'result'].forEach((key) => s.stages[key].classList.remove('now')); s.stages[name].classList.add('on'); if (state) s.stages[name].classList.add(state); }
+function stopThinking(step) { const s = steps[step]; if (s && s.thinking) { s.thinking.remove(); s.thinking = null; } clearInterval(thinkingTimer); }
+
+function handle(e) {
+  const s = e.step != null ? steps[e.step] : null;
+  switch (e.type) {
+    case 'run_start': {
+      steps = {};
+      add(el('div', 'bubble', e.instruction));
+      add(el('div', 'meta', clock(e.t) + ' · ' + (e.auto ? '자동 실행' : '스텝마다 승인') + ' · 최대 ' + e.max_steps + '스텝'));
+      break;
+    }
+    case 'step_start': {
+      document.querySelectorAll('.step.active').forEach((node) => node.classList.remove('active'));
+      const box = el('div', 'step active');
+      const img = el('img', 'thumb'); img.src = '/api/step_frame?id=' + e.frame_id + '&k=' + KEY; img.title = 'Qwen이 이 스텝에서 본 프레임';
+      const body = el('div');
+      const top = el('div', 'step-top');
+      top.append(el('strong', '', 'STEP ' + e.step), el('small', '', POSTURE[e.posture] + ' · ' + clock(e.t)));
+      const stages = el('div', 'stages'); const map = {};
+      [['frame', '프레임'], ['qwen', 'Qwen'], ['command', '명령'], ['result', '결과']].forEach(([key, label]) => { map[key] = el('span', 'stage', label); stages.append(map[key]); });
+      top.append(stages); body.append(top); box.append(img, body); add(box);
+      steps[e.step] = { box, body, stages: map };
+      setStage(e.step, 'frame');
+      break;
+    }
+    case 'prompt': {
+      const d = el('details'); d.append(el('summary', '', 'Qwen에 보낸 프롬프트'));
+      const pre = el('pre'); pre.append(el('b', '', '[user]\n'), document.createTextNode(e.user + '\n\n'), el('b', '', '[system]\n'), document.createTextNode(e.system));
+      d.append(pre); s.promptNode = d;
+      s.thinking = el('div', 'thinking'); const dots = el('span', 'dots'); dots.append(el('i'), el('i'), el('i'));
+      const label = el('span', '', 'Qwen이 프레임을 보고 판단 중… 0.0s'); s.thinking.append(dots, label); s.body.append(s.thinking);
+      s.stages.qwen.classList.add('now'); const started = Date.now();
+      clearInterval(thinkingTimer); thinkingTimer = setInterval(() => { label.textContent = 'Qwen이 프레임을 보고 판단 중… ' + ((Date.now() - started) / 1000).toFixed(1) + 's'; }, 100);
+      pill('qwen', 'busy', 'Qwen 판단 중');
+      break;
+    }
+    case 'model': {
+      stopThinking(e.step); pill('qwen', 'ok', 'Qwen ' + e.elapsed_s.toFixed(1) + 's');
+      const d = el('details'); d.append(el('summary', '', 'Qwen 원본 응답 (' + e.elapsed_s.toFixed(1) + 's)'));
+      let pretty = e.raw; try { pretty = JSON.stringify(JSON.parse(e.raw), null, 2); } catch (_) {}
+      d.append(el('pre', '', pretty || '(빈 응답)'));
+      if (e.thinking) { const t = el('details'); t.append(el('summary', '', 'Qwen의 생각 과정'), el('pre', '', e.thinking)); s.thinkNode = t; }
+      s.rawNode = d; setStage(e.step, 'qwen');
+      break;
+    }
+    case 'decision': {
+      if (e.observation) s.body.append(el('div', 'obs', '👁 ' + e.observation));
+      const row = el('div', 'decision');
+      const unit = e.action === 'forward' ? 'm' : '°';
+      const amount = ['forward', 'turn_left', 'turn_right'].includes(e.action) ? ' ' + e.amount + unit : '';
+      row.append(el('span', 'act' + (e.action === 'done' ? (e.success ? ' done' : ' fail') : ''), (e.action === 'done' && !e.success ? '✕ 중단' : ACTION[e.action]) + amount), el('span', 'reason', e.reason));
+      s.body.append(row);
+      if (e.action === 'done') { setStage(e.step, 'command'); setStage(e.step, 'result', e.success ? '' : 'fail'); finishStep(s); }
+      break;
+    }
+    case 'refused': {
+      stopThinking(e.step);
+      const r = el('div', 'result'); r.append(el('span', 'badge note', '실행 안 함'), el('span', '', e.message)); s.body.append(r); finishStep(s);
+      break;
+    }
+    case 'command': {
+      const c = el('div', 'cmd'); c.append(el('span', 'arrow', '리모컨 ⟶'), el('code', '', requestText(e)));
+      if (e.clamped_by_harness) c.append(el('span', 'badge note', '하네스 상한 적용'));
+      s.body.append(c); setStage(e.step, 'command'); s.stages.command.classList.add('now');
+      if (e.needs_approval) {
+        const a = el('div', 'approve'); const go = el('button', 'btn go', '실행 (Enter)'); const no = el('button', 'btn no', '거절');
+        go.onclick = () => api('/api/approve', { step: e.step, approved: true }); no.onclick = () => api('/api/approve', { step: e.step, approved: false });
+        a.append(go, no, el('span', 'reason', e.label + ' 을(를) 로봇에 보낼까요?')); s.body.append(a); s.approveNode = a;
+      }
+      break;
+    }
+    case 'declined': { s.approveNode?.remove(); const r = el('div', 'result'); r.append(el('span', 'badge note', '거절됨')); s.body.append(r); finishStep(s); break; }
+    case 'executing': { s.approveNode?.remove(); fire(e.pad, true, true); s.stages.command.classList.remove('now'); s.stages.result.classList.add('now'); break; }
+    case 'result': {
+      fire(e.pad, false);
+      const r = el('div', 'result'); r.append(el('span', 'badge ' + (e.ok ? 'ok' : 'bad'), e.ok ? '로봇 응답' : '실패'), el('span', '', e.summary));
+      s.body.append(r); setStage(e.step, 'result', e.ok ? '' : 'fail'); finishStep(s);
+      break;
+    }
+    case 'run_end': {
+      clearInterval(thinkingTimer); document.querySelectorAll('.thinking').forEach((node) => node.remove());
+      document.querySelectorAll('.step.active').forEach((node) => node.classList.remove('active'));
+      document.querySelectorAll('.approve').forEach((node) => node.remove());
+      const box = el('div', 'end ' + (e.status === 'done' ? 'done' : 'bad')); box.append(el('strong', '', (e.status === 'done' ? '✓ ' : '■ ') + STATUS[e.status]), document.createTextNode(e.message || ''));
+      add(box); pill('qwen', '', 'Qwen 대기');
+      break;
+    }
+    case 'manual': { fire(e.pad, true, false); const r = el('div', 'row'); r.append(el('span', '', '수동 · ' + clock(e.t)), el('code', '', requestText(e))); runBox = add(r); break; }
+    case 'manual_result': { fire(e.pad, false); if (runBox) runBox.append(el('span', 'badge ' + (e.ok ? 'ok' : 'bad'), e.ok ? '로봇 응답' : '실패'), el('span', '', e.summary)); break; }
+    case 'manual_stop': { document.querySelectorAll('.key').forEach((key) => key.classList.remove('firing', 'by-agent')); const r = el('div', 'row'); r.append(el('span', 'badge bad', '정지'), el('code', '', 'POST /stop'), el('span', '', e.error ? '실패: ' + e.error : clock(e.t) + ' 전송됨')); add(r); break; }
+  }
+}
+function finishStep(s) { if (s.promptNode) s.body.append(s.promptNode); if (s.rawNode) s.body.append(s.rawNode); if (s.thinkNode) s.body.append(s.thinkNode); s.promptNode = s.rawNode = s.thinkNode = null; if (stickBottom) $('timeline').scrollTop = $('timeline').scrollHeight; }
+
+function telemetry(data) {
+  const modeText = { real: '실제 로봇 · 명령이 그대로 나갑니다', 'dry-run': 'DRY-RUN · 로봇은 움직이지 않음', demo: data.scripted ? 'DEMO · Scripted actions · 가상 로봇' : 'DEMO · Qwen · 가상 로봇' }[data.mode];
+  $('mode').className = 'pill mode-' + data.mode; $('mode').textContent = modeText;
+  pill('link', data.robot_error ? 'bad' : 'ok'); pill('cam', data.frame_error ? 'bad' : 'ok');
+  $('live').classList.toggle('off', !!data.frame_error);
+  $('livetext').textContent = data.mode === 'demo' ? 'STATIC · Isaac Sim' : data.frame_error ? '카메라 끊김' : 'LIVE · ' + (data.frame_age_s ?? 0).toFixed(2) + 's';
+  const r = data.robot && data.robot.state;
+  if (r) {
+    $('t-posture').textContent = r.body_height >= 0.2 ? '서 있음' : '낮음';
+    $('t-height').textContent = r.body_height.toFixed(2) + ' m'; $('t-yaw').textContent = r.yaw_deg.toFixed(0) + '°';
+    $('t-pos').textContent = r.position[0].toFixed(2) + ', ' + r.position[1].toFixed(2);
+    $('t-mode').textContent = r.mode + ' / ' + r.error_code; $('t-age').textContent = (data.robot.age_s * 1000).toFixed(0) + ' ms';
+  }
+  if (data.scripted && $('empty')) {
+    $('empty').textContent = 'Scripted demo · Send any instruction to preview a fixed sequence with a simulated bridge. Use Enter to approve each action. The image stays fixed. 가상 데모에서는 미리 정한 동작을 실행합니다.';
+  }
+  agentState = data.agent;
+  const busy = data.agent.running || data.agent.manual_busy;
+  $('send').disabled = busy;
+  const rs = $('runstate'); rs.className = 'pill ' + (data.agent.awaiting != null ? 'busy' : data.agent.running ? 'ok' : '');
+  rs.textContent = data.agent.awaiting != null ? '승인 대기 · STEP ' + data.agent.awaiting : data.agent.running ? '실행 중' : '대기';
+  if (document.activeElement !== $('maxsteps')) $('maxsteps').value = data.agent.max_steps;
+  $('approve').checked = !data.agent.auto; $('autowarn').hidden = !data.agent.auto;
+}
+async function poll() {
+  try {
+    const response = await fetch('/api/poll?since=' + since, { headers: { 'X-UI-Key': KEY } });
+    const data = await response.json();
+    data.events.forEach((e) => { since = e.seq + 1; try { handle(e); } catch (error) { console.error(error, e); } });
+    telemetry(data);
+  } catch (error) { pill('link', 'bad'); }
+  setTimeout(poll, 300);
+}
+function send() { const text = $('input').value.trim(); if (!text || $('send').disabled) return; $('input').value = ''; stickBottom = true; api('/api/chat', { text }); }
+function stopAll() { api('/api/stop', {}); }
+
+$('stream').src = '/api/stream?k=' + KEY;
+$('stream').onerror = () => setTimeout(() => { $('stream').src = '/api/stream?k=' + KEY + '&t=' + Date.now(); }, 1500);
+$('send').onclick = send; $('stop').onclick = stopAll;
+$('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$('input').value.trim() && agentState.awaiting != null) api('/api/approve', { step: agentState.awaiting, approved: true }); else send(); } });
+document.querySelectorAll('.chip').forEach((chip) => chip.onclick = () => { $('input').value = chip.textContent; $('input').focus(); });
+$('approve').onchange = () => api('/api/config', { auto: !$('approve').checked });
+$('maxsteps').onchange = () => api('/api/config', { max_steps: parseInt($('maxsteps').value, 10) });
+$('timeline').addEventListener('scroll', () => { const t = $('timeline'); stickBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 60; });
+document.querySelectorAll('.key').forEach((key) => key.onclick = () => {
+  const cmd = key.dataset.cmd; if (!key.dataset.sign) return api('/api/manual', { command: cmd });
+  const amount = parseFloat(cmd === 'turn_deg' ? $('angle').value : $('dist').value);
+  api('/api/manual', { command: cmd, value: Number(key.dataset.sign) * amount });
+});
+document.addEventListener('keydown', (e) => {
+  const typing = ['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName);
+  if (e.key === 'Escape' || (e.key === ' ' && !typing)) { e.preventDefault(); stopAll(); }
+  else if (e.key === 'Enter' && !typing && agentState.awaiting != null) { e.preventDefault(); api('/api/approve', { step: agentState.awaiting, approved: true }); }
+});
+poll();
+</script>
+</body>
+</html>
