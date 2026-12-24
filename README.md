@@ -10,7 +10,7 @@ TRACE lets an operator give a **Unitree Go2** a goal in natural language. **Qwen
 
 [Try the offline demo](#try-the-offline-demo) · [Read the agent loop](src/tracebot/providers/go2_agent.py) · [Connect the bridge](docs/go2-motion-bridge.md) · [Simulation results](#simulation-results)
 
-![Go2 sends RGB and posture to Qwen. The host checks one action, the Jetson executes it, and the agent observes again.](docs/assets/go2-loop.svg)
+[![Go2 system architecture showing the Jetson bridge and the TRACE agent with local Qwen inference on DGX Spark](docs/assets/go2-architecture.svg)](docs/assets/go2-architecture.svg)
 
 ## What happens when the target is out of view?
 
