@@ -8,11 +8,14 @@ TRACE turns natural language instructions into actions on a **Unitree Go2**. Aft
 
 ## Go2 hardware demo
 
-> “Find the electrical panel and get a clear view of it.”
+| [Watch Go2 in the lab · 0:31](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@051d02ea594941b66d878c2645a98afd8b8e4e34/docs/assets/go2-external.mp4) | [Watch the agent console · 1:22](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@c8915090005322c138c5b0fc6d40a0261931a4cd/docs/assets/go2-agent-demo.mp4) |
+|:---:|:---:|
+| [<img src="docs/assets/go2-external.webp" width="460" alt="External camera view of the Go2 walking and turning in the lab">](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@051d02ea594941b66d878c2645a98afd8b8e4e34/docs/assets/go2-external.mp4) | [<img src="docs/assets/go2-preview.webp" width="460" alt="Onboard RGB feed and agent decisions during the panel search">](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@c8915090005322c138c5b0fc6d40a0261931a4cd/docs/assets/go2-agent-demo.mp4) |
+| External camera · 2× preview · [MP4](https://raw.githubusercontent.com/juhwan0423/TRACE/main/docs/assets/go2-external.mp4) | English captions · 3× preview · [MP4](https://raw.githubusercontent.com/juhwan0423/TRACE/main/docs/assets/go2-agent-demo.mp4) |
 
-[![Go2 camera and live command log during an electrical panel search. Click to watch the full recording.](docs/assets/go2-preview.webp)](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@c8915090005322c138c5b0fc6d40a0261931a4cd/docs/assets/go2-agent-demo.mp4)
+The previews are unsynchronized. Click either one for the full video at normal speed.
 
-**[Watch the recording · 1:22](https://cdn.jsdelivr.net/gh/juhwan0423/TRACE@c8915090005322c138c5b0fc6d40a0261931a4cd/docs/assets/go2-agent-demo.mp4)** · [Download MP4](https://raw.githubusercontent.com/juhwan0423/TRACE/main/docs/assets/go2-agent-demo.mp4) · English captions · Preview at 3× speed
+**Console task** · “Find the electrical panel and get a clear view of it.”
 
 The Go2 stands and takes two short steps. Qwen then reports a clear view and ends the task. The operator then asks it to find another panel. The recording ends while that search is still in progress.
 
