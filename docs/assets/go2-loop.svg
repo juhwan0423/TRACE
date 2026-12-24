@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="288" viewBox="0 0 1040 288" role="img" aria-labelledby="title desc">
+<title id="title">TRACE robot use loop</title>
+<desc id="desc">The robot supplies RGB and posture. Qwen proposes one action. The host checks limits and requests approval. The Jetson executes the command and returns the result for the next observation.</desc>
+<defs>
+  <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path fill="#61e3c4" d="M0 0L8 4L0 8Z"/></marker>
+  <style>text{font-family:Arial,sans-serif;fill:#f5f9ff}.tag{font:bold 14px monospace;letter-spacing:1.3px;fill:#61e3c4}.head{font-size:22px;font-weight:bold}.sub{font-size:16px;fill:#c1d2e4}</style>
+</defs>
+<rect width="1040" height="288" rx="16" fill="#0d1826"/>
+<text x="30" y="41" class="tag">OPERATOR</text><text x="146" y="43" class="head">“Find the power strip.”</text>
+<text x="1010" y="41" class="tag" text-anchor="end">GO2  /  ONE STEP AT A TIME</text>
+<g fill="#16273a" stroke="#344b64">
+<rect x="30" y="72" width="218" height="122" rx="10"/><rect x="284" y="72" width="218" height="122" rx="10"/><rect x="538" y="72" width="218" height="122" rx="10"/><rect x="792" y="72" width="218" height="122" rx="10"/>
+</g>
+<g class="tag"><text x="48" y="102" class="tag">01 / OBSERVE</text><text x="302" y="102" class="tag">02 / DECIDE</text><text x="556" y="102" class="tag">03 / CHECK</text><text x="810" y="102" class="tag">04 / ACT</text></g>
+<g class="head"><text x="48" y="140">Unitree Go2</text><text x="302" y="140">Qwen3-VL 8B</text><text x="556" y="140">Python host</text><text x="810" y="140">Jetson bridge</text></g>
+<text class="sub" x="48" y="169">RGB + posture</text><text class="sub" x="302" y="169">One action or done</text><text class="sub" x="556" y="169">Limits + approval</text><text class="sub" x="810" y="169">Finite motion</text>
+<g stroke="#61e3c4" stroke-width="2" fill="none" marker-end="url(#tip)"><path d="M249 133h32"/><path d="M503 133h32"/><path d="M757 133h32"/><path d="M901 195v45H139v-42"/></g>
+<rect x="315" y="220" width="410" height="39" fill="#0d1826"/><text x="520" y="246" text-anchor="middle" class="sub">Save the motion result and request a new frame</text>
+</svg>
