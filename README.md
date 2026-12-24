@@ -5,28 +5,29 @@
 ![Isaac Sim 6.2](https://img.shields.io/badge/Isaac%20Sim-6.2-76b900)
 ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**Task-Relevant Active Context and Evidence.** A robot inspection agent that has to show the camera frame behind each answer.
+**Quadruped inspection with Qwen3-VL 8B · Unitree Go2 and simulated Spot**
 
-| | |
-|---|---|
-| Built | A Spot robot in a digital twin of our lab checks on a worker when an operator asks. A local vision-language model chooses where to look and when to move; the host validates every action and records the camera frame behind each answer. The same stack now streams live camera and telemetry from a real Unitree Go2. |
-| Stack | Isaac Sim 6.2, Python `asyncio`, Qwen3-VL 8B on Ollama, YOLO11n, Unitree Go2 with Jetson and RealSense. Simulation on an RTX 5090 PC, model inference on a DGX Spark, linked over Tailscale. |
-| Result | In a pre-registered test on 40 unseen conditions, a person-detector check cut answers not supported by their cited frame from 8 to 1 (p = 0.008), trading some coverage for reliability. |
+When a worker disappears behind equipment, can a robot find a view that supports a posture report? TRACE (Task-Relevant Active Context and Evidence) keeps the question open until the robot can cite a camera frame or hand the case back to an operator.
+
+[Go2 hardware setup](docs/go2-live-monitor.md) · [Watch the Spot replay](docs/assets/trace_demo_monitor_en.mp4) · [Held-out evaluation](reports/HELDOUT_CONFIRMATION_RESULTS_20261115.md)
+
+## On the robot · Unitree Go2 EDU
+
+A Jetson streams RealSense RGB and robot state to a DGX Spark. Qwen3-VL describes the scene locally, including obstructions and poor lighting. The monitor pairs each description with the input frame's receipt time.
+
+![Go2 monitor layout with RealSense, CCTV and a Qwen description](docs/assets/go2-real-workspace.png)
+
+*Layout preview assembled from separate observations. The camera views and model response are unsynchronized.*
+
+**Timing matters.** Across [19 logged responses](docs/go2-live-monitor.md#response-timing), median request time was **8.68 s**. A moving robot can leave the scene before the answer arrives. The monitor rejects inputs older than three seconds before inference and keeps scene descriptions separate from motion commands.
+
+## In simulation · Spot in Isaac Sim
+
+Qwen selects viewpoints in a digital twin of the lab. A Python host validates each request, limits travel and checks the frame behind each answer. The replay condenses a four-minute inspection into 34.5 seconds using saved events.
 
 https://github.com/user-attachments/assets/79563b4e-c37d-407b-aeb1-a65cc7d94959
 
-*One four-minute simulated inspection, replayed from its records at 34.5 s. [Video file](docs/assets/trace_demo_monitor_en.mp4).*
-
-## From simulation to a real robot
-
-| **Simulation · Spot in Isaac Sim** | **Real robot · Unitree Go2 with Jetson** |
-|---|---|
-| Model-directed inspection with evidence checks in a digital twin of the lab | Live RealSense video, Go2 telemetry and Qwen3-VL scene descriptions |
-| Evaluated in the results below | Observation pipeline running; motion control in progress |
-
-![TRACE Go2 workspace: robot camera, CCTV view and Qwen3-VL panel](docs/assets/go2-real-workspace.png)
-
-*Go2 workspace: the robot's RealSense view, a CCTV view of the lab and the Qwen3-VL description panel (composited for presentation). Setup and run commands: [Go2 live monitor](docs/go2-live-monitor.md).*
+**What changed when we checked for a person in the cited frame?** On 40 paired held-out conditions, a YOLO11n check reduced unsupported posture claims from **8 to 1**. It also rejected useful views. Correct, frame-backed answers fell from **24 to 17**, and mean runtime rose from 232 to 344 seconds. [See the paired results](#does-the-cited-frame-support-the-answer).
 
 ## System
 
@@ -34,7 +35,7 @@ https://github.com/user-attachments/assets/79563b4e-c37d-407b-aeb1-a65cc7d94959
 
 The harness sits between the model and the robot. The model only sees camera frames and the questions still open, and it replies with one tool call. The harness checks that call against the allowed tools, named viewpoints and budgets before anything moves. Scene reconstruction comes from [HAI-Real2Sim](https://github.com/sayhee-kim/HAI-Real2Sim).
 
-## How an inspection runs
+## How a simulated inspection runs
 
 An operator asks the robot to check a worker. The model can observe a camera, inspect a named viewpoint, wait, stop, or hand off a request it cannot resolve. Each observation carries its source, capture time and frame reference. The host rejects stale or unrelated evidence and enforces movement, tool-call and time budgets.
 
